@@ -1,0 +1,73 @@
+import numpy as np
+import random
+
+def simulate_mmo_limited_queue(n_channels=3, max_queue=4, total_hours=1000, lambda_per_hour=0.1042, mu_per_hour=0.0833):
+    # Дискретное моделирование (шаг = 1 час)
+    mean_service_time_hours = 1 / mu_per_hour  # 12 часов
+
+    # Состояние каналов: список оставшегося времени обслуживания
+    channel_times = [0] * n_channels
+
+    # Счётчики
+    arrivals = 0
+    rejections = 0
+    serviced = 0
+    state_counts = [0] * (n_channels + max_queue + 1)  # state_counts[i] = время в состоянии i
+
+    for t in range(int(total_hours)):
+        # Обновление состояния каналов
+        for i in range(n_channels):
+            if channel_times[i] > 0:
+                channel_times[i] -= 1
+
+        # Генерация заявки
+        if random.random() < lambda_per_hour:
+            arrivals += 1
+            # Поиск свободного канала
+            free_channel = None
+            for i in range(n_channels):
+                if channel_times[i] == 0:
+                    free_channel = i
+                    break
+            if free_channel is not None:
+                service_time = int(max(1, np.random.exponential(mean_service_time_hours)))
+                channel_times[free_channel] = service_time
+                serviced += 1
+            else:
+                current_queue_length = sum(1 for time in channel_times if time > 0) - n_channels
+                if current_queue_length < max_queue:
+                    # Есть место в очереди
+                    pass  # В реальной реализации нужно хранить заявки в очереди
+                else:
+                    # Очередь заполнена — отказ
+                    rejections += 1
+
+        # Подсчёт текущего состояния
+        busy_count = sum(1 for time in channel_times if time > 0)
+        state_counts[busy_count] += 1
+
+    # Расчёт характеристик
+    P_rej = rejections / arrivals if arrivals > 0 else 0.0
+    Q = 1 - P_rej
+    A = serviced / total_hours  # механизмов/час
+    avg_busy = sum(i * state_counts[i] for i in range(len(state_counts))) / total_hours
+
+    return {
+        'arrivals': arrivals,
+        'rejections': rejections,
+        'serviced': serviced,
+        'P_rej': P_rej,
+        'Q': Q,
+        'A': A,
+        'avg_busy': avg_busy,
+        'state_counts': state_counts
+    }
+
+np.random.seed(42)
+random.seed(42)
+
+result_limited = simulate_mmo_limited_queue()
+print("Моделирование СМО с ограниченной очередью")
+for k, v in result_limited.items():
+    if k != 'state_counts':
+        print(f"{k}: {v:.4f}")

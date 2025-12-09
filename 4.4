@@ -1,0 +1,45 @@
+def simulate_mmo_different_mu(n_channels=3, mu_list=[0.1, 0.08, 0.06], total_hours=1000, lambda_per_hour=0.1042):
+    mean_times = [1 / mu for mu in mu_list]  # среднее время в часах
+
+    channel_times = [0] * n_channels
+    channel_mu = mu_list.copy()
+
+    arrivals = 0
+    rejections = 0
+    serviced = 0
+    state_counts = [0] * (n_channels + 1)
+
+    for t in range(int(total_hours)):
+        # Обновление каналов
+        for i in range(n_channels):
+            if channel_times[i] > 0:
+                channel_times[i] -= 1
+
+        # Генерация заявки
+        if random.random() < lambda_per_hour:
+            arrivals += 1
+            free_channels = [i for i in range(n_channels) if channel_times[i] == 0]
+            if free_channels:
+                chosen_channel = max(free_channels, key=lambda i: channel_mu[i])
+                service_time = int(max(1, np.random.exponential(mean_times[chosen_channel])))
+                channel_times[chosen_channel] = service_time
+                serviced += 1
+            else:
+                rejections += 1
+
+        # Подсчёт состояния
+        busy_count = sum(1 for time in channel_times if time > 0)
+        state_counts[busy_count] += 1
+
+    # Расчёт характеристик
+    P_rej = rejections / arrivals if arrivals > 0 else 0.0
+    Q = 1 - P_rej
+    A = serviced / total_hours
+    avg_busy = sum(i * state_counts[i] for i in range(n_channels + 1)) / total_hours
+
+    return {
+        'P_rej': P_rej,
+        'Q': Q,
+        'A': A,
+        'avg_busy': avg_busy
+    }

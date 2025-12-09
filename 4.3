@@ -1,0 +1,71 @@
+def simulate_mmo_limited_queue_v2(n_channels=3, max_queue=2, total_hours=1000, lambda_per_hour=0.4167, mu_per_hour=0.0833):
+    mean_service_time_hours = 1 / mu_per_hour  # 12 часов
+
+    channel_times = [0] * n_channels
+    arrivals = 0
+    rejections = 0
+    serviced = 0
+    state_counts = [0] * (n_channels + max_queue + 1)
+
+    for t in range(int(total_hours)):
+        # Обновление каналов
+        for i in range(n_channels):
+            if channel_times[i] > 0:
+                channel_times[i] -= 1
+
+        # Генерация заявки
+        if random.random() < lambda_per_hour:
+            arrivals += 1
+            free_channel = None
+            for i in range(n_channels):
+                if channel_times[i] == 0:
+                    free_channel = i
+                    break
+            if free_channel is not None:
+                service_time = int(max(1, np.random.exponential(mean_service_time_hours)))
+                channel_times[free_channel] = service_time
+                serviced += 1
+            else:
+                # Проверяем очередь
+                current_queue_length = sum(1 for time in channel_times if time > 0) - n_channels
+                if current_queue_length < max_queue:
+                    # Есть место в очереди — можно добавить заявку в очередь (в реальной реализации)
+                    pass
+                else:
+                    rejections += 1
+
+        # Подсчёт состояния
+        busy_count = sum(1 for time in channel_times if time > 0)
+        state_counts[busy_count] += 1
+
+    P_rej = rejections / arrivals if arrivals > 0 else 0.0
+    Q = 1 - P_rej
+    A = serviced / total_hours
+    avg_busy = sum(i * state_counts[i] for i in range(len(state_counts))) / total_hours
+
+    return {
+        'P_rej': P_rej,
+        'Q': Q,
+        'A': A,
+        'avg_busy': avg_busy
+    }
+
+# 20 повторов
+results_v2 = [simulate_mmo_limited_queue_v2() for _ in range(20)]
+
+avg_P_rej = np.mean([r['P_rej'] for r in results_v2])
+avg_Q = np.mean([r['Q'] for r in results_v2])
+avg_A = np.mean([r['A'] for r in results_v2])
+avg_busy = np.mean([r['avg_busy'] for r in results_v2])
+
+print("\n20 повторов (m=2, λ=10/сутки)")
+print(f"Средняя вероятность отказа: {avg_P_rej:.4f}")
+print(f"Средняя относительная пропускная способность: {avg_Q:.4f}")
+print(f"Средняя абсолютная пропускная способность: {avg_A:.4f}")
+print(f"Среднее число занятых каналов: {avg_busy:.4f}")
+
+# Сравнение с теорией
+print("\nСравнение с теорией:")
+print(f"Теория P_отк: 0.4386, Эксперимент: {avg_P_rej:.4f}")
+print(f"Теория Q: 0.5614, Эксперимент: {avg_Q:.4f}")
+print(f"Теория A: 0.2339, Эксперимент: {avg_A:.4f}")
